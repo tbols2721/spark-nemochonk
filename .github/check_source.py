@@ -15,7 +15,7 @@ SIGNATURES = {
     'credential-bearing URL': r'https?://[^\s/@:]+:[^\s/@]+@',
 }
 ROOTS = {'.github', 'tests', 'spark_muse', 'spark_nemochonk'}
-ROOT_FILES = {'.gitignore','README.md','AGENTS.md','BENCHMARK.md'}
+ROOT_FILES = {'.gitignore','README.md','AGENTS.md','BENCHMARK.md','PIPELINE.md'}
 MAX_BYTES=256*1024
 
 def labels(text):
