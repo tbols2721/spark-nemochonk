@@ -1,0 +1,42 @@
+name: CPU reference integrity
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Tracked source and credential-pattern check
+        run: python3 .github/check_source.py
+      - name: CPU reference tests
+        run: python3 -m unittest discover -s tests -v
+  secret-scan:
+    name: Full tracked-source Gitleaks scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check exact committed snapshot without suppressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool=$(mktemp -d)
+          snapshot=$(mktemp -d)
+          trap 'rm -rf "$tool" "$snapshot"' EXIT
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$tool/archive"
+          (cd "$tool" && echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  archive' | sha256sum --check --strict)
+          tar -xzf "$tool/archive" -C "$tool" gitleaks
+          git archive HEAD | tar -xf - -C "$snapshot"
+          printf '[extend]\nuseDefault = true\n' > "$tool/rules.toml"
+          : > "$tool/empty.ignore"
+          (cd "$tool" && ./gitleaks dir --config="$tool/rules.toml" --gitleaks-ignore-path="$tool/empty.ignore" --redact=100 --no-banner --ignore-gitleaks-allow "$snapshot")
